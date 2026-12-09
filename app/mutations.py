@@ -1,3 +1,4 @@
+from app import usage
 from app.domain import contracts
 from app.domain.contracts import COMMANDS
 from app.domain.workflow import apply
@@ -28,9 +29,11 @@ def operate(db, actor, command, payload, expected):
         raise Conflict("A draft differs from the live release. Publish it explicitly before operating.")
     revision = current["revision"]
     policy = get(db, revision)
+    context = context_for(actor, current, request)
+    context["usage"] = usage.counts(db)
     try:
         result = object_value(apply(command, request, [row[2] for row in current_records],
-                                    policy, context_for(actor, current, request)), "operation result")
+                                    policy, context), "operation result")
     except (ValueError, TypeError, KeyError, OverflowError) as error:
         raise BusinessError(str(error)[:300]) from error
     changes = result.get("changes", [])
@@ -47,6 +50,12 @@ def operate(db, actor, command, payload, expected):
         events.append({"id": key, "sequence": sequence, "record": item, "withdrawn": withdrawal})
     if events:
         ingest(db, events)
+    applied = usage.record(db, result.get("usage"))
+    if applied:
+        db.executemany(
+            "INSERT INTO usage_events(dispatch,saddle,quantity,actor) VALUES (?,?,?,?)",
+            [(item["dispatch"], item["saddle"], item["quantity"], actor.name) for item in applied],
+        )
     if "policy" in result:
         proposed = object_value(result["policy"], "emitted policy")
         revision = stage(db, proposed, actor.name)["revision"]
@@ -63,4 +72,4 @@ def operate(db, actor, command, payload, expected):
     response = object_value(result.get("response", {}), "operation response")
     dump(response)
     return {"response": response, "changed": [event["id"] for event in events],
-            "generation": current["generation"], "revision": current["revision"]}
+            "usage": applied, "generation": current["generation"], "revision": current["revision"]}

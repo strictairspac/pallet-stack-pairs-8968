@@ -25,11 +25,35 @@ def depot_assets(records, depot):
     return bundles, saddles
 
 
-def prefer(plan):
-    return -len(plan), sum(item['total_height'] for item in plan), tuple(item['id'] for item in plan)
+def usage_of(context):
+    """Cumulative saddle use carried by the caller.
+
+    Live searches and dispatch operations inject the durable usage ledger. A
+    plain evaluation over records (unit-level previews) has no ledger, so it
+    treats every interchangeable unit as equally worn.
+    """
+    provided = context.get('usage') if isinstance(context, dict) else None
+    if isinstance(provided, dict):
+        return {name: value for name, value in provided.items()
+                if isinstance(name, str) and type(value) is int and value >= 0}
+    return {}
 
 
-def assign(options, stocks):
+def prefer(plan, usage):
+    # Pair count is always first, so the number of dispatchable trucks cannot
+    # shrink to balance wear. Among plans that pair the same number of bundles,
+    # the least-worn saddles win before the familiar height and ID ordering.
+    # This keeps two otherwise-valid saddles (same or different spec) rotating
+    # instead of pinning the lexically-first / lower one and leaving the other
+    # at zero. Height still decides between saddles carrying equal wear.
+    wear = sum(usage.get(item['saddle'], 0) for item in plan)
+    return (-len(plan), wear, sum(item['total_height'] for item in plan),
+            tuple(item['id'] for item in plan))
+
+
+def assign(options, stocks, usage=None):
+    usage = usage or {}
+
     @cache
     def pick(bottom_index, used_top, quantities):
         if bottom_index == len(options):
@@ -41,7 +65,7 @@ def assign(options, stocks):
             left = list(quantities)
             left[saddle_index] -= 1
             candidate = (item, *pick(bottom_index + 1, used_top | (1 << top_index), tuple(left)))
-            if prefer(candidate) < prefer(best):
+            if prefer(candidate, usage) < prefer(best, usage):
                 best = candidate
         return best
 
@@ -57,6 +81,7 @@ def evaluate(query, records, policy, context):
     bundles, saddles = depot_assets(records, manifest.depot)
     if len(saddles) > cap:
         raise ValueError('请为本车指定更小的备货站')
+    usage = usage_of(context)
     options, excluded = [], Counter()
     for bottom_id in manifest.bottoms:
         bottom = bundles.get(bottom_id)
@@ -76,7 +101,7 @@ def evaluate(query, records, policy, context):
                     matches.append((top_i, saddle_i, choice))
                 else:
                     excluded[reason] += 1
-    plan = list(assign(options, [min(remaining, len(manifest.bottoms)) for _, remaining in saddles]))
+    plan = list(assign(options, [min(remaining, len(manifest.bottoms)) for _, remaining in saddles], usage))
     used = {item[field] for item in plan for field in ('top', 'bottom')}
     return {'items': plan, 'excluded': dict(excluded), 'saddles': dict(Counter(item['saddle'] for item in plan)),
             'unpaired': sorted((set(manifest.bottoms) | set(manifest.tops)) - used), 'depot': manifest.depot}

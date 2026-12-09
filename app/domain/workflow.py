@@ -18,8 +18,11 @@ def dispatch(payload, records, policy, context):
                  for item in plan['items']]
     row = {'id': ticket, 'kind': 'dispatch', 'depot': plan['depot'], 'state': 'out', 'sheet': sheet,
            'owner': context['actor'], 'positions': positions, 'saddles': plan['saddles']}
-    return {'changes': [row], 'response': {'dispatch': ticket, 'sheet': sheet, 'positions': positions,
-                                          'unpaired': plan['unpaired']}}
+    returns = [{'saddle': code, 'quantity': amount, 'dispatch': ticket}
+               for code, amount in plan['saddles'].items()]
+    return {'changes': [row], 'usage': returns,
+            'response': {'dispatch': ticket, 'sheet': sheet, 'positions': positions,
+                         'unpaired': plan['unpaired']}}
 
 
 def reconcile(payload, records, context):

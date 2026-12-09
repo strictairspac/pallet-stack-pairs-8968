@@ -1,4 +1,4 @@
-VERSION = 1
+VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
@@ -75,6 +75,18 @@ CREATE TABLE IF NOT EXISTS responses (
     event TEXT NOT NULL,
     created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (impression, item, event)
+);
+CREATE TABLE IF NOT EXISTS usage_ledger (
+    saddle TEXT PRIMARY KEY,
+    uses INTEGER NOT NULL CHECK(uses >= 0)
+);
+CREATE TABLE IF NOT EXISTS usage_events (
+    event INTEGER PRIMARY KEY AUTOINCREMENT,
+    dispatch TEXT NOT NULL,
+    saddle TEXT NOT NULL,
+    quantity INTEGER NOT NULL CHECK(quantity > 0),
+    actor TEXT NOT NULL,
+    created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS changes_by_document ON changes(document_id, change_no DESC);
 CREATE INDEX IF NOT EXISTS impression_actor ON impressions(actor, generation);

@@ -5,6 +5,7 @@ from app.jsoncodec import dump, object_value
 from app.policies import get
 from app.postings import lookup
 from app.releases import active, checked_snapshot
+from app import usage
 
 
 def context_for(actor, current, query):
@@ -39,6 +40,7 @@ def live_search(db, query, actor):
     rows = checked_snapshot(db, current)
     policy = get(db, current["revision"])
     context = context_for(actor, current, query)
+    context["usage"] = usage.counts(db)
     label = query.get("text", "") or ""
     if isinstance(label, str):
         context["lexical_ids"] = lookup(db, current["generation"], label)

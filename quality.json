@@ -116,7 +116,12 @@
         "tests/test_domain.py::StackingTests.test_invalid_manifest_and_incomplete_reconciliation_rejected",
         "tests/test_domain.py::StackingTests.test_dispatch_freezes_bundles_and_refuses_replay_with_changed_plan",
         "tests/test_domain.py::StackingTests.test_return_receipt_does_not_reapply_to_completed_dispatch",
-        "tests/test_domain.py::StackingTests.test_return_replenishes_saddle_but_does_not_requeue_shipped_goods"
+        "tests/test_domain.py::StackingTests.test_return_replenishes_saddle_but_does_not_requeue_shipped_goods",
+        "tests/test_domain.py::StackingTests.test_wear_rotates_interchangeable_saddles",
+        "tests/test_domain.py::StackingTests.test_wear_never_shrinks_a_dispatchable_plan",
+        "tests/test_usage.py::UsageLedgerTests.test_dispatch_records_usage_and_retry_does_not_recount",
+        "tests/test_usage.py::UsageLedgerTests.test_usage_ledger_survives_rollback",
+        "tests/test_usage.py::UsageLedgerTests.test_usage_counts_one_unit_per_position"
       ]
     }
   ],
@@ -152,6 +157,18 @@
     {
       "risk": "业务操作意外上线其他操作员的在审草稿",
       "test": "tests/test_policy.py::PolicyTests.test_workflow_cannot_accidentally_promote_a_pending_draft"
+    },
+    {
+      "risk": "两只同规格托座总是固定使用同一只，另一只使用次数长期为零",
+      "test": "tests/test_domain.py::StackingTests.test_wear_rotates_interchangeable_saddles"
+    },
+    {
+      "risk": "为平衡磨损而少配车或改用不满足净高承载的托座",
+      "test": "tests/test_domain.py::StackingTests.test_wear_never_shrinks_a_dispatchable_plan"
+    },
+    {
+      "risk": "派车重试或回滚重复计次、丢失已发生的托座使用次数",
+      "test": "tests/test_usage.py::UsageLedgerTests.test_usage_ledger_survives_rollback"
     },
     {
       "risk": "游标翻页期间的新变化打乱当前批次复核",

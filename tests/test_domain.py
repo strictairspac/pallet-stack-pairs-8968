@@ -1,4 +1,5 @@
 from unittest import TestCase
+import copy
 
 from app.domain.contracts import BASE_QUERY, POLICY, RECORDS
 from app.domain.engine import evaluate
@@ -91,3 +92,49 @@ class StackingTests(TestCase):
         receipt = dict(RETURN, dispatch='CAR-E-17', sheet='OUT-E-17', counts=counts)
         returned = apply('reconcile_return', receipt, rows, POLICY, PUBLISHER)
         self.assertEqual(self.plan(update(rows, returned['changes']))['items'], [])
+
+    def test_wear_rotates_interchangeable_saddles(self):
+        # One bottom/top refresh per round and two equal saddles; twenty rounds
+        # must not pin the same saddle while the other stays at zero.
+        base_bottom = next(row for row in RECORDS if row['id'] == 'BASE-01')
+        base_top = next(row for row in RECORDS if row['id'] == 'TOP-02')
+        tall = next(row for row in RECORDS if row['id'] == 'TALL-T9')
+        rows = [dict(tall, id='SAD-A', title='托座甲', on_hand=1),
+                dict(tall, id='SAD-B', title='托座乙', on_hand=1)]
+        usage = {}
+        chosen = []
+        for round_no in range(20):
+            bottom, top = copy.deepcopy(base_bottom), copy.deepcopy(base_top)
+            bottom['id'], top['id'] = f'B-{round_no}', f'T-{round_no}'
+            rows = [row for row in rows if row.get('kind') != 'bundle'] + [bottom, top]
+            query = dict(BASE_QUERY, bottoms=[bottom['id']], tops=[top['id']])
+            context = dict(PUBLISHER, usage=usage)
+            plan = evaluate(query, rows, POLICY, context)
+            self.assertEqual(len(plan['items']), 1)
+            saddle = plan['items'][0]['saddle']
+            chosen.append(saddle)
+            usage[saddle] = usage.get(saddle, 0) + 1
+            # The truck leaves with the pair and the saddle comes back; keeping
+            # the dispatch at 'returned' frees the unit for the next round while
+            # still locking this round's bundles.
+            rows.append({'id': f'CAR-{round_no}', 'kind': 'dispatch', 'depot': 'east', 'state': 'returned',
+                         'owner': 'shift-chief', 'sheet': f'S-{round_no}',
+                         'positions': [{'bottom': bottom['id'], 'top': top['id'], 'saddle': saddle}],
+                         'saddles': {saddle: 1}})
+        self.assertEqual((chosen.count('SAD-A'), chosen.count('SAD-B')), (10, 10))
+        self.assertEqual(usage, {'SAD-A': 10, 'SAD-B': 10})
+
+    def test_wear_never_shrinks_a_dispatchable_plan(self):
+        # Two saddles of different models are both usable, but only the lower
+        # one clears the manifest height. The lower unit is already heavily
+        # worn; wear must not trade the truck away for balance, so the fitting
+        # saddle keeps winning even though the other is unused.
+        tall = next(row for row in RECORDS if row['id'] == 'TALL-T9')
+        low = next(row for row in RECORDS if row['id'] == 'LOW-T6')
+        rows = [row for row in RECORDS if row['kind'] != 'saddle']
+        rows += [dict(low, id='SAD-A', title='低肩', on_hand=1, revision=9),
+                 dict(tall, id='SAD-B', title='高肩', on_hand=1, revision=1)]
+        query = dict(BASE_QUERY, bottoms=['BASE-01'], tops=['TOP-02'], net_height=1170)
+        plan = evaluate(query, rows, POLICY, dict(PUBLISHER, usage={'SAD-A': 9, 'SAD-B': 0}))
+        self.assertEqual([item['saddle'] for item in plan['items']], ['SAD-A'])
+        self.assertEqual(len(plan['items']), 1)
