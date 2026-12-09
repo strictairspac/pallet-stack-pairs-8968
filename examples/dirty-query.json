@@ -1,0 +1,13 @@
+{
+  "text": "east",
+  "depot": "east",
+  "net_height": 1500,
+  "weight_limit_kg": 750,
+  "bottoms": [
+    "BASE-01",
+    "BASE-01"
+  ],
+  "tops": [
+    "TOP-01"
+  ]
+}

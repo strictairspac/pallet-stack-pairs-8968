@@ -1,0 +1,16 @@
+{
+  "command": "reconcile_return",
+  "expected_generation": 1,
+  "payload": {
+    "dispatch": "CAR-E-16",
+    "sheet": "OUT-E-16",
+    "receipt": "BACK-E-16",
+    "counts": {
+      "LOW-T6": {
+        "sound": 1,
+        "scrapped": 0,
+        "missing": 0
+      }
+    }
+  }
+}
